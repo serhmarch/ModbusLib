@@ -55,6 +55,7 @@ option(MBF_DIAGNOSTICS_CLEAR_OVERRUN_COUNTER_AND_FLAG_DISABLE        , OFF)
 option(MBF_MEI_READ_DEVICE_IDENTIFICATION_DISABLE, OFF)
 
 option(MB_ADDRESS_CLASS_DISABLE "Disable Modbus::Address class" OFF)
+option(MB_ADDRESS_CLASS_BITFIELDS_ENABLE "Enable bit fields of Modbus::Address class" OFF)
 
 # Client Port options
 option(MB_CLIENT_PORT_RAW_REQUEST_DISABLE "Disable rawRequest function in ModbusClientPort" OFF)

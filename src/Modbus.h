@@ -702,6 +702,9 @@ inline StatusCode writeMemBits(uint32_t offset, uint32_t count, const void *valu
 #define sIEC61131Prefix4x "%MW"
 /// \brief IEC 61131-3 suffix character for hexadecimal notation
 #define cIEC61131SuffixHex 'h'
+/// \brief IEC 61131-3 separator
+#define cIEC61131Separator '.'
+
 
 /// \brief Modbus Data Address class. Represents Modbus Data Address.
 
@@ -725,21 +728,56 @@ public:
 
 public:
     /// \details Defauilt constructor ot the class. Creates invalid Modbus Data Address
-    Address() : m_type(Modbus::Memory_Unknown), m_offset(0) {}
+    Address() :
+          m_type(cTypeUnknown)
+        , m_offset(0)
+#ifdef MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+        , m_bitOffset(0)
+        , m_bitOffsetEnabled(0)
+        , m_bitFieldLen(0)
+        , m_bitFieldLenEnabled(0)
+#endif // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+    {
+    }
 
     /// \details Constructor ot the class. E.g. `Address(Modbus::Memory_4x, 0)` creates `400001` standard address.
-    Address(Modbus::MemoryType type, uint16_t offset) : m_type(type), m_offset(offset) {}
+    Address(Modbus::MemoryType type, uint16_t offset) : 
+          m_type(type)
+        , m_offset(offset) 
+#ifdef MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+        , m_bitOffset(0)
+        , m_bitOffsetEnabled(0)
+        , m_bitFieldLen(0)
+        , m_bitFieldLenEnabled(0)
+#endif // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+        {
+        }
 
     /// \details Constructor ot the class. E.g. `Address(400001)` creates `Address` with type `Modbus::Memory_4x`
     /// and offset `0`, and `Address(1)` creates `Address` with type `Modbus::Memory_0x` and offset `0`.
-    Address(uint32_t adr) { this->operator=(adr); }
+    Address(uint32_t adr)
+#ifdef MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+        : m_bitOffset(0)
+        , m_bitOffsetEnabled(0)
+        , m_bitFieldLen(0)
+        , m_bitFieldLenEnabled(0)
+#endif // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+    { 
+        this->operator=(adr);
+    }
 
 public:
     /// \details Returns `true` if memory type is not `Modbus::Memory_Unknown`, `false` otherwise
-    inline bool isValid() const { return m_type != Modbus::Memory_Unknown; }
+    inline bool isValid() const { return m_type != cTypeUnknown; }
 
     /// \details Returns memory type of Modbus Data Address
-    inline Modbus::MemoryType type() const { return static_cast<Modbus::MemoryType>(m_type); }
+    inline Modbus::MemoryType type() const { return isValid() ? static_cast<Modbus::MemoryType>(m_type) : Modbus::Memory_Unknown; }
+
+    /// \details Returns true if memory is coil or discrete input
+    inline bool isBit() const { return m_type == Modbus::Memory_0x || m_type == Modbus::Memory_1x; }
+
+    /// \details Returns true if memory is input or holding register
+    inline bool isRegister() const { return m_type == Modbus::Memory_3x || m_type == Modbus::Memory_4x; }
  
     /// \details Returns memory offset of Modbus Data Address
     inline uint16_t offset() const { return m_offset; }
@@ -761,13 +799,46 @@ public:
     /// e.g. `Address(Modbus::Memory_4x, 0)` will be converted to `400001`.
     inline operator uint32_t () const { return (m_type*100000) + number();  }
 
+#ifdef MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+    /// \details 
+    inline uint8_t bitOffset() const { return m_bitOffset; }
+
+    /// \details 
+    inline void setBitOffset(uint8_t offset) { m_bitOffset = offset; m_bitOffsetEnabled = 1; }
+
+    /// \details 
+    inline bool isBitOffsetEnabled() const { return isRegister() && m_bitOffsetEnabled; }
+
+    /// \details 
+    inline void setBitOffsetEnabled(bool enable) { m_bitOffsetEnabled = enable; }
+
+    /// \details 
+    inline void setBitOffsetDisabled() { setBitOffsetEnabled(false); }
+
+    /// \details 
+    inline uint8_t bitFieldLen() const { return m_bitFieldLen+1; }
+
+    /// \details 
+    inline void setBitFieldLen(uint8_t len) { m_bitFieldLen = len-1; m_bitFieldLenEnabled = 1; }
+
+    /// \details 
+    inline bool isBitFieldLenEnabled() const { return m_bitFieldLenEnabled && (isBit() || isBitOffsetEnabled()); }
+
+    /// \details 
+    inline void setBitFieldLenEnabled(bool enable) { m_bitFieldLenEnabled = enable; }
+
+    /// \details 
+    inline void setBitFieldLenDisabled() { setBitFieldLenEnabled(false); }
+
+#endif // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+
     /// \details Assigment operator definition.
     inline Address &operator=(uint32_t v)
     {
         uint32_t number = v % 100000;
         if ((number < 1) || (number > 65536))
         {
-            m_type = Modbus::Memory_Unknown;
+            m_type = cTypeUnknown;
             m_offset = 0;
             return *this;
         }
@@ -782,7 +853,7 @@ public:
             m_offset = static_cast<uint16_t>(number-1);
             break;
         default:
-            m_type = Modbus::Memory_Unknown;
+            m_type = cTypeUnknown;
             m_offset = 0;
             break;
         }
@@ -793,13 +864,25 @@ public:
     inline Address& operator+= (uint16_t c) { m_offset += c; return *this; }
 
     /// \brief Make modbus address from string representaion
+    /// \details Accepts every form produced by `toString()`. When `MB_ADDRESS_CLASS_BITFIELDS_ENABLE`
+    /// is defined the base address may be followed by a bit suffix separated by `cIEC61131Separator`:
+    /// * registers (3x/4x): `<adr>.<bitOffset>` or `<adr>.<bitOffset>.<bitFieldLen>`
+    ///   (e.g. `400001.3`, `%MW0.3.4`, `%MW0000h.3.4`);
+    /// * coils/discrete inputs (0x/1x): `<adr>.<bitFieldLen>` (e.g. `000001.8`, `%Q0.8`).
+    /// Returns invalid `Address` if the string cannot be parsed.
     template<class StringT>
     static Address fromString(const StringT &s)
     {
+        using SizeT = decltype(s.size());
+        // Base address ends at the first separator (start of bit suffix) or at the end of the string
+        SizeT end = 0;
+        while (end < s.size() && s.at(end) != cIEC61131Separator)
+            ++end;
+
+        Address adr;
         if (s.size() && s.at(0) == '%')
         {
-            Address adr;
-            decltype(s.size()) i;
+            SizeT i;
             // Note: 3x (%IW) handled before 1x (%I)
             if (startsWith(s, sIEC61131Prefix3x)) // Check if string starts with sIEC61131Prefix3x
             {
@@ -825,10 +908,10 @@ public:
                 return Address();
 
             adr.m_offset = 0;
-            auto suffix = s.back();
-            if (suffix == cIEC61131SuffixHex)
+            // Note: hex suffix is the last char of the base address, not of the whole string
+            if ((end > i) && (s.at(end-1) == cIEC61131SuffixHex))
             {
-                for (; i < s.size()-1; i++)
+                for (; i < end-1; i++)
                 {
                     adr.m_offset *= 16;
                     int d = hexDigitValue(s.at(i));
@@ -839,7 +922,7 @@ public:
             }
             else
             {
-                for (; i < s.size(); i++)
+                for (; i < end; i++)
                 {
                     adr.m_offset *= 10;
                     int d = decDigitValue(s.at(i));
@@ -848,18 +931,56 @@ public:
                     adr.m_offset += static_cast<uint16_t>(d);
                 }
             }
-            return adr;
         }
-        uint32_t acc = 0;
-        for (decltype(s.size()) i = 0; i < s.size(); i++)
+        else
         {
-            acc *= 10;
-            int d = decDigitValue(s.at(i));
-            if (d < 0)
+            uint32_t acc = 0;
+            for (SizeT i = 0; i < end; i++)
+            {
+                acc *= 10;
+                int d = decDigitValue(s.at(i));
+                if (d < 0)
+                    return Address();
+                acc += static_cast<uint16_t>(d);
+            }
+            adr = Address(acc);
+            if (!adr.isValid())
                 return Address();
-            acc += static_cast<uint16_t>(d);
         }
-        return Address(acc);
+
+        if (end < s.size()) // bit suffix is present
+        {
+#ifdef MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+            uint32_t v;
+            if (!parseBitSuffixField(s, end, v))
+                return Address();
+            if (adr.isRegister())
+            {
+                // First field is bit offset, optional second field is bit field length
+                if (v > cMaxBitOffset)
+                    return Address();
+                adr.setBitOffset(static_cast<uint16_t>(v));
+                if (end < s.size())
+                {
+                    if (!parseBitSuffixField(s, end, v) || (v < 1) || (v > cMaxBitFieldLen))
+                        return Address();
+                    adr.setBitFieldLen(static_cast<uint16_t>(v));
+                }
+            }
+            else
+            {
+                // Coils/discrete inputs have no bit offset: the only field is bit field length
+                if ((v < 1) || (v > cMaxBitFieldLen))
+                    return Address();
+                adr.setBitFieldLen(static_cast<uint16_t>(v));
+            }
+            if (end < s.size()) // too many fields
+                return Address();
+#else
+            return Address();
+#endif // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+        }
+        return adr;
     }
 
     /// \details Returns string repr of Modbus Data Address
@@ -869,21 +990,22 @@ public:
     {
         if (isValid())
         {
+            StringT s;
             switch (notation)
             {
             case Notation_IEC61131:
                 switch (m_type)
                 {
                 case Modbus::Memory_0x:
-                    return StringT(sIEC61131Prefix0x) + toDecString<StringT>(offset());
+                    s = StringT(sIEC61131Prefix0x) + toDecString<StringT>(offset()); break;
                 case Modbus::Memory_1x:
-                    return StringT(sIEC61131Prefix1x) + toDecString<StringT>(offset());
+                    s = StringT(sIEC61131Prefix1x) + toDecString<StringT>(offset()); break;
                 case Modbus::Memory_3x:
-                    return StringT(sIEC61131Prefix3x) + toDecString<StringT>(offset());
+                    s = StringT(sIEC61131Prefix3x) + toDecString<StringT>(offset()); break;
                 case Modbus::Memory_4x:
-                    return StringT(sIEC61131Prefix4x) + toDecString<StringT>(offset());
+                    s = StringT(sIEC61131Prefix4x) + toDecString<StringT>(offset()); break;
                 default:
-                    return StringT();;
+                    return StringT();
                 }
                 break;
             case Notation_IEC61131Hex:
@@ -891,28 +1013,81 @@ public:
                 switch (m_type)
                 {
                 case Modbus::Memory_0x:
-                    return StringT(sIEC61131Prefix0x) + toHexString<StringT>(offset()) + cIEC61131SuffixHex;
+                    s = StringT(sIEC61131Prefix0x) + toHexString<StringT>(offset()) + cIEC61131SuffixHex; break;
                 case Modbus::Memory_1x:
-                    return StringT(sIEC61131Prefix1x) + toHexString<StringT>(offset()) + cIEC61131SuffixHex;
+                    s = StringT(sIEC61131Prefix1x) + toHexString<StringT>(offset()) + cIEC61131SuffixHex; break;
                 case Modbus::Memory_3x:
-                    return StringT(sIEC61131Prefix3x) + toHexString<StringT>(offset()) + cIEC61131SuffixHex;
+                    s = StringT(sIEC61131Prefix3x) + toHexString<StringT>(offset()) + cIEC61131SuffixHex; break;
                 case Modbus::Memory_4x:
-                    return StringT(sIEC61131Prefix4x) + toHexString<StringT>(offset()) + cIEC61131SuffixHex;
+                    s = StringT(sIEC61131Prefix4x) + toHexString<StringT>(offset()) + cIEC61131SuffixHex; break;
                 default:
                     return StringT();
                 }
             }
                 break;
             default:
-                return toDecString<StringT>(toInt(), 6);
+                s = toDecString<StringT>(toInt(), 6); break;
             }
+#ifdef MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+            if (isBitOffsetEnabled())
+                s = s + cIEC61131Separator + toDecString<StringT>(bitOffset());
+            if (isBitFieldLenEnabled())
+                s = s + cIEC61131Separator + toDecString<StringT>(bitFieldLen());
+#endif // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+            return s;
         }
         else
             return StringT();
     }
 
+#ifdef MB_ADDRESS_CLASS_BITFIELDS_ENABLE
 private:
+    /// \brief Max value of bit offset (limited by `m_bitOffset` bit-field width)
+    static constexpr uint32_t cMaxBitOffset   = 15;
+    /// \brief Max value of bit field length (limited by `m_bitFieldLen` bit-field width)
+    static constexpr uint32_t cMaxBitFieldLen = 31;
+
+    /// \details Parses one decimal field of the bit suffix. `i` must point to the separator
+    /// preceding the field; on return it points to the next separator or to the end of string.
+    /// Returns `false` if the field is empty, contains a non-digit or is out of range.
+    template<class StringT, class SizeT>
+    static bool parseBitSuffixField(const StringT &s, SizeT &i, uint32_t &value)
+    {
+        ++i; // skip separator
+        const SizeT begin = i;
+        value = 0;
+        for (; i < s.size() && s.at(i) != cIEC61131Separator; i++)
+        {
+            int d = decDigitValue(s.at(i));
+            if (d < 0)
+                return false;
+            value = value * 10 + static_cast<uint32_t>(d);
+            if (value > 0xFFFF)
+                return false;
+        }
+        return i > begin;
+    }
+#endif // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+
+private:
+#ifdef MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+    /// \brief Internal value of `m_type` for invalid address
+    /// (`Modbus::Memory_Unknown` = 0xFFFF does not fit into 5-bit `m_type`)
+    static constexpr uint16_t cTypeUnknown = 0x1F;
+#else  // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+    static constexpr uint16_t cTypeUnknown = Modbus::Memory_Unknown;
+#endif // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+
+private:
+#ifdef MB_ADDRESS_CLASS_BITFIELDS_ENABLE
+    uint16_t m_type              : 5;
+    uint16_t m_bitOffset         : 4;
+    uint16_t m_bitOffsetEnabled  : 1;
+    uint16_t m_bitFieldLen       : 4;
+    uint16_t m_bitFieldLenEnabled: 1;
+#else  // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
     uint16_t m_type;
+#endif // MB_ADDRESS_CLASS_BITFIELDS_ENABLE
     uint16_t m_offset;
 };
 
