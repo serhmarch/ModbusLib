@@ -450,7 +450,21 @@ MODBUS_EXPORT String getLastErrorText();
 /// \details Returns trim white spaces from the left and right side of the string `str`
 MODBUS_EXPORT String trim(const String &str);
 
-/// \details Convert integer value to oct string representation withleading zeroes.
+/// \details Convert integer value to binary string representation withleading zeroes
+/// for `c`-count binary digits
+template<class StringT, class T>
+StringT toBinString(T value, int c)
+{
+    StringT res(c, '0');
+    while (value && c > 0)
+    {
+        res[--c] = '0' + static_cast<char>(value & 1);
+        value >>= 1;
+    }
+    return res;
+}
+
+/// \details Convert integer value to binary string representation withleading zeroes.
 template<class StringT, class T>
 StringT toBinString(T value)
 {
@@ -460,6 +474,20 @@ StringT toBinString(T value)
     {
         res[--c] = '0' + static_cast<char>(value & 1);
         value >>= 1;
+    }
+    return res;
+}
+
+/// \details Convert integer value to oct string representation withleading zeroes
+/// for `c`-count oct digits
+template<class StringT, class T>
+StringT toOctString(T value, int c)
+{
+    StringT res(c, '0');
+    while (value && c > 0)
+    {
+        res[--c] = '0' + static_cast<char>(value & 7);
+        value >>= 3;
     }
     return res;
 }
@@ -474,6 +502,25 @@ StringT toOctString(T value)
     {
         res[--c] = '0' + static_cast<char>(value & 7);
         value >>= 3;
+    }
+    return res;
+}
+
+/// \details Convert integer value to hexadecimal string representation withleading zeroes
+/// for `c`-count hexadecimal digits
+template<class StringT, class T>
+StringT toHexString(T value, int c)
+{
+    StringT res(c, '0');
+    T v;
+    while (value && c > 0)
+    {
+        v = value & 0xF;
+        if (v < 10)
+            res[--c] = '0' + static_cast<char>(v);
+        else
+            res[--c] = 'A' - 10 + static_cast<char>(v);
+        value >>= 4;
     }
     return res;
 }
