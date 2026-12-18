@@ -820,6 +820,9 @@ public:
     /// \details Returns memory type of Modbus Data Address
     inline Modbus::MemoryType type() const { return isValid() ? static_cast<Modbus::MemoryType>(m_type) : Modbus::Memory_Unknown; }
 
+    /// \details Set memory type of Modbus Data Address
+    inline void setType(Modbus::MemoryType type) { m_type = type; }
+
     /// \details Returns true if memory is coil or discrete input
     inline bool isBit() const { return m_type == Modbus::Memory_0x || m_type == Modbus::Memory_1x; }
 
