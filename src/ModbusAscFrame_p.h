@@ -20,7 +20,8 @@ public:
             return this->setError(Status_BadWriteBufferOverflow, StringLiteral("ASCII. Write-buffer overflow"));
         ibuff[0] = unit;
         ibuff[1] = func;
-        memcpy(&ibuff[2], buff, szInBuff);
+        if (szInBuff != 0)
+            memcpy(&ibuff[2], buff, szInBuff);
         ibuff[szInBuff + 2] = lrc(ibuff, szInBuff+2);
         this->sz = bytesToAscii(ibuff, &this->buff[1], szInBuff + 3);
         this->buff[0] = ':' ;  // start ASCII-message character
@@ -56,7 +57,8 @@ public:
         this->sz -= 3; // Note: 3 = 1(unit)+1(func)+1(lrc)
         if (this->sz > maxSzBuff)
             return this->setError(Status_BadReadBufferOverflow, StringLiteral("ASCII. Read-buffer overflow"));
-        memcpy(buff, &ibuff[2], this->sz);
+        if (this->sz != 0)
+            memcpy(buff, &ibuff[2], this->sz);
         *szOutBuff = this->sz;
         return Status_Good;
     }

@@ -34,7 +34,8 @@ public:
         // unit, function, data
         this->buff[6] = unit;
         this->buff[7] = func;
-        memcpy(&this->buff[8], buff, szInBuff);
+        if (szInBuff != 0)
+            memcpy(&this->buff[8], buff, szInBuff);
         this->sz = szInBuff + 8;
         return Status_Good;
     }
@@ -68,7 +69,8 @@ public:
         this->sz = this->sz - 8;
         if (this->sz > maxSzBuff)
             this->sz = maxSzBuff;
-        memcpy(buff, &this->buff[8], this->sz);
+        if (this->sz != 0)
+            memcpy(buff, &this->buff[8], this->sz);
         *szOutBuff = this->sz;
         return Status_Good;
     }
