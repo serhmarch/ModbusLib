@@ -8,10 +8,12 @@
 
 using namespace Modbus;
 
+class ModbusSlotCommon;
+
 class ModbusObjectPrivate
 {
 public:
-    typedef std::list<void*> SignalSlots;
+    typedef std::list<ModbusSlotCommon*> SignalSlots;
     typedef std::unordered_map<void*, SignalSlots> SignalHash;
     using const_iterator = SignalHash::const_iterator;
     using iterator = SignalHash::iterator;

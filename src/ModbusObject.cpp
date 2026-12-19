@@ -38,9 +38,9 @@ ModbusObject::~ModbusObject()
 {
     for (ModbusObjectPrivate::const_iterator it = d_ptr->begin(); it != d_ptr->end(); it++)
     {
-        for (void *ptr : it->second)
+        for (ModbusSlotCommon *ptr : it->second)
         {
-            delete reinterpret_cast<ModbusSlotBase<void>*>(ptr);
+            delete ptr;
         }
     }
     delete d_ptr;
@@ -66,12 +66,12 @@ void ModbusObject::setContext(void *context)
     d_ptr->context = context;
 }
 
-void *ModbusObject::slot(void *signalMethodPtr, int i) const
+ModbusSlotCommon *ModbusObject::slot(void *signalMethodPtr, int i) const
 {
     ModbusObjectPrivate::const_iterator it = d_ptr->find(signalMethodPtr);
     if (it != d_ptr->end())
     {
-        std::list<void*>::const_iterator lit = it->second.begin();
+        ModbusObjectPrivate::SignalSlots::const_iterator lit = it->second.begin();
         std::advance(lit, i);
         if (lit != it->second.end())
             return *lit;
@@ -79,7 +79,7 @@ void *ModbusObject::slot(void *signalMethodPtr, int i) const
     return nullptr;
 }
 
-void ModbusObject::setSlot(void *signalMethodPtr, void *slotPtr)
+void ModbusObject::setSlot(void *signalMethodPtr, ModbusSlotCommon *slotPtr)
 {
     (*d_ptr)[signalMethodPtr].push_back(slotPtr);
 }
@@ -88,9 +88,9 @@ void ModbusObject::disconnect(void *object, void *methodOrFunc)
 {
     for (ModbusObjectPrivate::iterator it = d_ptr->begin(); it != d_ptr->end(); )
     {
-        for (std::list<void*>::iterator i = it->second.begin(); i != it->second.end(); )
+        for (ModbusObjectPrivate::SignalSlots::iterator i = it->second.begin(); i != it->second.end(); )
         {
-            ModbusSlotBase<void> *callback = reinterpret_cast<ModbusSlotBase<void>*>(*i);
+            ModbusSlotCommon *callback = *i;
             bool del = false;
             if (object)
             {
