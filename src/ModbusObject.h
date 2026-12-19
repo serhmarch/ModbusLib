@@ -18,13 +18,11 @@ using ModbusMethodPointer = ReturnType(T::*)(Args...);
 template <class ReturnType, class ... Args>
 using ModbusFunctionPointer = ReturnType (*)(Args...);
 
-/// \brief `ModbusSlotBase` base template for slot (method or function)
-template <class ReturnType, class ... Args>
-class ModbusSlotBase
+/// Common non-templated interface for slot lifetime and identity.
+class ModbusSlotCommon
 {
 public:
-    /// \details Virtual destructor of the class
-    virtual ~ModbusSlotBase() {}
+    virtual ~ModbusSlotCommon() = default;
 
     /// \details Return pointer to object which method belongs to (in case of method slot) or
     /// `nullptr` in case of function slot
@@ -33,8 +31,14 @@ public:
     /// \details Return pointer to method (in case of method slot) or function (in case of function slot)
     virtual void *methodOrFunction() const = 0;
 
-    /// \details Execute method or function slot
-    virtual ReturnType exec(Args ...  args) = 0;
+};
+
+/// Typed interface used only to invoke a compatible slot.
+template <class ReturnType, class ... Args>
+class ModbusSlotBase : public ModbusSlotCommon
+{
+public:
+    virtual ReturnType exec(Args ... args) = 0;
 };
 
 
@@ -186,7 +190,7 @@ public:
     template <class ReturnType, class ... Args>
     inline void disconnect(ModbusFunctionPointer<ReturnType, Args ...> funcPtr)
     {
-        disconnect(nullptr, funcPtr);
+        disconnect(nullptr, reinterpret_cast<void*>(funcPtr));
     }
 
     /// \details Disconnects function `funcPtr` from all signals of current object, but `funcPtr` is a void pointer.
@@ -231,17 +235,17 @@ protected:
 
         pushSender(this);
         int i = 0;
-        while (void* itemSlot = slot(converter.voidPtr, i++))
+        while (ModbusSlotCommon* itemSlot = slot(converter.voidPtr, i++))
         {
-            ModbusSlotBase<void, Args...> *slotBase = reinterpret_cast<ModbusSlotBase<void, Args...> *>(itemSlot);
+            ModbusSlotBase<void, Args...> *slotBase = static_cast<ModbusSlotBase<void, Args...> *>(itemSlot);
             slotBase->exec(args...);
         }
         popSender();
     }
 
 private:
-    void *slot(void *signalMethodPtr, int i) const;
-    void setSlot(void *signalMethodPtr, void *slotPtr);
+    ModbusSlotCommon *slot(void *signalMethodPtr, int i) const;
+    void setSlot(void *signalMethodPtr, ModbusSlotCommon *slotPtr);
     void disconnect(void *object, void *methodOrFunc);
 
 private:
