@@ -19,7 +19,8 @@ public:
             return this->setError(Status_BadWriteBufferOverflow, StringLiteral("RTU. Write-buffer overflow"));
         this->buff[0] = unit;
         this->buff[1] = func;
-        memcpy(&this->buff[2], buff, szInBuff);
+        if (szInBuff != 0)
+            memcpy(&this->buff[2], buff, szInBuff);
         this->sz = szInBuff + 2;
         crc = crc16(this->buff, this->sz);
         this->buff[this->sz  ] = reinterpret_cast<uint8_t*>(&crc)[0];
@@ -44,7 +45,8 @@ public:
         this->sz -= 4;
         if (this->sz > maxSzBuff)
             return this->setError(Status_BadReadBufferOverflow, StringLiteral("RTU. Read-buffer overflow"));
-        memcpy(buff, &this->buff[2], this->sz);
+        if (this->sz != 0)
+            memcpy(buff, &this->buff[2], this->sz);
         *szOutBuff = this->sz;
         return Status_Good;
 

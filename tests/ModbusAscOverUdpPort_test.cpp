@@ -28,7 +28,8 @@ public:
     void setInternalBuffer(const uint8_t *data, uint16_t size)
     {
         auto buff = d_ptr->buff();
-        memcpy(buff, data, size);
+        if (size != 0)
+            memcpy(buff, data, size);
         d_ptr->setBuffSize(size);
     }
 
