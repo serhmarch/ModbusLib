@@ -58,6 +58,6 @@ public:
     void *addr;
 };
 
-inline ModbusTcpPortBasePrivateWin *d_win(ModbusPortPrivate *d_ptr) { return static_cast<ModbusTcpPortBasePrivateWin*>(d_ptr); }
+static inline ModbusTcpPortBasePrivateWin *d_win(ModbusPortPrivate *d_ptr) { return static_cast<ModbusTcpPortBasePrivateWin*>(d_ptr); }
 
 #endif // MODBUSTCPPORT_P_WIN_H

@@ -32,7 +32,7 @@ public:
     ModbusSocket *socket;
 };
 
-inline ModbusTcpServerPrivateUnix *d_unix(ModbusObjectPrivate *d_ptr) { return static_cast<ModbusTcpServerPrivateUnix*>(d_ptr); }
+static inline ModbusTcpServerPrivateUnix *d_unix(ModbusObjectPrivate *d_ptr) { return static_cast<ModbusTcpServerPrivateUnix*>(d_ptr); }
 
 } // namespace Modbus
 

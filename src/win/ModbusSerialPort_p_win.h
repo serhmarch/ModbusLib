@@ -340,6 +340,6 @@ StatusCode ModbusSerialPortPrivateWin::nonBlockingRead()
     return Status_Processing;
 }
 
-inline ModbusSerialPortPrivateWin *d_win(ModbusPortPrivate *d_ptr) { return static_cast<ModbusSerialPortPrivateWin*>(d_ptr); }
+static inline ModbusSerialPortPrivateWin *d_win(ModbusPortPrivate *d_ptr) { return static_cast<ModbusSerialPortPrivateWin*>(d_ptr); }
 
 #endif // MODBUSSERIALPORT_P_WIN_H

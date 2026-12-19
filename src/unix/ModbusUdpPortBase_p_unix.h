@@ -37,6 +37,6 @@ public:
     sockaddr_in sockadr;
 };
 
-inline ModbusUdpPortBasePrivateUnix *d_unix(ModbusPortPrivate *d_ptr) { return static_cast<ModbusUdpPortBasePrivateUnix*>(d_ptr); }
+static inline ModbusUdpPortBasePrivateUnix *d_unix(ModbusPortPrivate *d_ptr) { return static_cast<ModbusUdpPortBasePrivateUnix*>(d_ptr); }
 
 #endif // MODBUSUDPPORTBASE_P_UNIX_H

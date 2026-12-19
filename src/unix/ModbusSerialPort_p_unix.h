@@ -251,6 +251,6 @@ StatusCode ModbusSerialPortPrivateUnix::nonBlockingRead()
     return Status_Processing;
 }
 
-inline ModbusSerialPortPrivateUnix *d_unix(ModbusPortPrivate *this_ptr) { return static_cast<ModbusSerialPortPrivateUnix*>(this_ptr); }
+static inline ModbusSerialPortPrivateUnix *d_unix(ModbusPortPrivate *this_ptr) { return static_cast<ModbusSerialPortPrivateUnix*>(this_ptr); }
 
 #endif // MODBUSSERIALPORT_P_UNIX_H

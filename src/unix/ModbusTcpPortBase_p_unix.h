@@ -56,6 +56,6 @@ public:
     struct addrinfo *addr;
 };
 
-inline ModbusTcpPortBasePrivateUnix *d_unix(ModbusPortPrivate *d_ptr) { return static_cast<ModbusTcpPortBasePrivateUnix*>(d_ptr); }
+static inline ModbusTcpPortBasePrivateUnix *d_unix(ModbusPortPrivate *d_ptr) { return static_cast<ModbusTcpPortBasePrivateUnix*>(d_ptr); }
 
 #endif // MODBUSTCPPORTBASE_P_UNIX_H

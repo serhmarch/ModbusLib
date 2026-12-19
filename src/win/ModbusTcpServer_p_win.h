@@ -36,7 +36,7 @@ public:
     ModbusSocket *socket;
 };
 
-inline ModbusTcpServerPrivateWin *d_win(ModbusObjectPrivate *d_ptr) { return static_cast<ModbusTcpServerPrivateWin*>(d_ptr); }
+static inline ModbusTcpServerPrivateWin *d_win(ModbusObjectPrivate *d_ptr) { return static_cast<ModbusTcpServerPrivateWin*>(d_ptr); }
 
 } // namespace Modbus
 

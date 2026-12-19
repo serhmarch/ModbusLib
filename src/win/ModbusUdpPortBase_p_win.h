@@ -39,6 +39,6 @@ public:
     sockaddr_in sockadr;
 };
 
-inline ModbusUdpPortBasePrivateWin *d_win(ModbusPortPrivate *d_ptr) { return static_cast<ModbusUdpPortBasePrivateWin*>(d_ptr); }
+static inline ModbusUdpPortBasePrivateWin *d_win(ModbusPortPrivate *d_ptr) { return static_cast<ModbusUdpPortBasePrivateWin*>(d_ptr); }
 
 #endif // MODBUSUDPPORTBASE_P_WIN_H
