@@ -201,21 +201,28 @@ StatusCode ModbusTcpServer::process()
             {
                 ModbusPort *p = createModbusPort(s);
                 p->setTimeout(timeout());
-                ModbusServerResource *c = new ModbusServerResource(p, device());
                 String host, service;
-                if (ModbusTcpServerPrivate::getHostService(s, host, service))
+                const bool peerKnown = ModbusTcpServerPrivate::getHostService(s, host, service);
+                ModbusServerResource *c = createServerResource(p,
+                    peerKnown ? host.data() : nullptr, peerKnown ? service.data() : nullptr);
+                if (c)
                 {
-                    String name = host + StringLiteral(":") + service;
-                    c->setObjectName(name.data());
+                    if (peerKnown)
+                    {
+                        String name = host + StringLiteral(":") + service;
+                        c->setObjectName(name.data());
+                    }
+                    c->connect(&ModbusServerPort::signalTx       , static_cast<ModbusServerPort*>(this), &ModbusTcpServer::signalTx   );
+                    c->connect(&ModbusServerPort::signalRx       , static_cast<ModbusServerPort*>(this), &ModbusTcpServer::signalRx   );
+                    c->connect(&ModbusServerPort::signalError    , this, &ModbusTcpServer::setErrorInner    );
+                    c->connect(&ModbusServerPort::signalCompleted, this, &ModbusTcpServer::setCompletedInner);
+                    c->setBroadcastEnabled(isBroadcastEnabled());
+                    c->setUnitMap(unitMap());
+                    d->connections.push_back(c);
+                    signalNewConnection(c->objectName());
                 }
-                c->connect(&ModbusServerPort::signalTx       , static_cast<ModbusServerPort*>(this), &ModbusTcpServer::signalTx   );
-                c->connect(&ModbusServerPort::signalRx       , static_cast<ModbusServerPort*>(this), &ModbusTcpServer::signalRx   );
-                c->connect(&ModbusServerPort::signalError    , this, &ModbusTcpServer::setErrorInner    );
-                c->connect(&ModbusServerPort::signalCompleted, this, &ModbusTcpServer::setCompletedInner);
-                c->setBroadcastEnabled(isBroadcastEnabled());
-                c->setUnitMap(unitMap());
-                d->connections.push_back(c);
-                signalNewConnection(c->objectName());
+                else
+                    delete p;
             }
             // process current connections
             for (Connections_t::iterator it = d->connections.begin(); it != d->connections.end(); )
@@ -264,6 +271,12 @@ ModbusPort *ModbusTcpServer::createModbusPort(ModbusSocket *socket)
     default:
         return new ModbusTcpPort(socket);
     }
+}
+
+ModbusServerResource *ModbusTcpServer::createServerResource(ModbusPort *port,
+    const Modbus::Char * /*host*/, const Modbus::Char * /*service*/)
+{
+    return new ModbusServerResource(port, device());
 }
 
 void ModbusTcpServer::signalNewConnection(const Modbus::Char *source)
