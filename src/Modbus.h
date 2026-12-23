@@ -1009,12 +1009,12 @@ public:
                 // First field is bit offset, optional second field is bit field length
                 if (v > cMaxBitOffset)
                     return Address();
-                adr.setBitOffset(static_cast<uint16_t>(v));
+                adr.setBitOffset(static_cast<uint8_t>(v));
                 if (end < s.size())
                 {
                     if (!parseBitSuffixField(s, end, v) || (v < 1) || (v > cMaxBitFieldLen))
                         return Address();
-                    adr.setBitFieldLen(static_cast<uint16_t>(v));
+                    adr.setBitFieldLen(static_cast<uint8_t>(v));
                 }
             }
             else
@@ -1022,7 +1022,7 @@ public:
                 // Coils/discrete inputs have no bit offset: the only field is bit field length
                 if ((v < 1) || (v > cMaxBitFieldLen))
                     return Address();
-                adr.setBitFieldLen(static_cast<uint16_t>(v));
+                adr.setBitFieldLen(static_cast<uint8_t>(v));
             }
             if (end < s.size()) // too many fields
                 return Address();
