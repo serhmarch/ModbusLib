@@ -11,6 +11,7 @@
 #include "ModbusServerPort.h"
 
 class ModbusSocket;
+class ModbusServerResource;
 
 /*! \brief The `ModbusTcpServer` class implements TCP server part of the Modbus protocol.
 
@@ -173,6 +174,13 @@ public:
     /// \details Creates `ModbusPort` for new incoming connection defined by `ModbusSocket` pointer
     /// May be reimplemented in subclasses.
     virtual ModbusPort *createModbusPort(ModbusSocket *socket);
+
+    /// \details Factory for a connection-specific resource. The numeric peer
+    /// host and service are valid only during this call (both nullptr if unavailable).
+    /// On success the resource owns port; on nullptr the server deletes port and
+    /// rejects the connection before processing requests. Default uses device().
+    virtual ModbusServerResource *createServerResource(ModbusPort *port,
+        const Modbus::Char *host, const Modbus::Char *service);
     
 public: // SIGNALS
     /// \details Signal occured when new TCP connection was accepted. `source` - name of the current connection.
